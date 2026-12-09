@@ -1,0 +1,5 @@
+# Design working files and the product record stay local: they name the employer and hold notes.
+.impeccable/
+PRODUCT.md
+assets/*.webp.json
+.DS_Store

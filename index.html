@@ -1,0 +1,590 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Harrison Hong · Projects</title>
+<meta name="description" content="Harrison Hong, UC Irvine Quantitative Economics (March 2027). An AI operations platform, a prediction-market pricing study, a value screener and an NBA dashboard, with every number sourced.">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Cpath d='M10 4h50l-6 56H4z' fill='%231538B5'/%3E%3Ctext x='31' y='44' font-family='Arial' font-weight='900' font-style='italic' font-size='30' fill='%23F2B705' text-anchor='middle'%3EHH%3C/text%3E%3C/svg%3E">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:ital,wdth,wght@0,62..125,100..900;1,62..125,100..900&display=swap">
+<style>
+  :root {
+    --field: #1538B5;      /* broadcast royal blue: the opener's ground */
+    --field-deep: #0F2A8C;
+    --board: #0E1630;      /* stat-board navy */
+    --board-line: #26315A;
+    --ink: #0E1630;
+    --ink-soft: #3B4466;
+    --studio: #F3F5FA;     /* reading ground under the segments */
+    --plate: #FFFFFF;
+    --gold: #F2B705;
+    --gold-deep: #9A6F00;  /* gold dark enough for text on white */
+    --red: #D7263D;
+    --on-field-soft: #C9D4FF;
+    --skew: -8deg;
+    --gutter: clamp(16px, 4vw, 56px);
+    --max: 1240px;
+    color-scheme: light;
+  }
+  * { box-sizing: border-box; }
+  html { scroll-behavior: smooth; scroll-padding-top: 72px; }
+  body {
+    margin: 0;
+    background: var(--studio);
+    color: var(--ink);
+    font-family: "Archivo", "Helvetica Neue", Arial, sans-serif;
+    font-size: 17px;
+    line-height: 1.55;
+    font-stretch: 100%;
+    -webkit-font-smoothing: antialiased;
+  }
+  ::selection { background: var(--gold); color: var(--ink); }
+  a { color: inherit; text-underline-offset: 3px; text-decoration-thickness: 1px; }
+  :focus-visible { outline: 3px solid var(--gold); outline-offset: 3px; }
+  img { max-width: 100%; height: auto; display: block; }
+  .num { font-variant-numeric: tabular-nums lining-nums; }
+  .cond { font-stretch: 62%; }
+  .wrap { max-width: var(--max); margin: 0 auto; padding-inline: var(--gutter); }
+
+  /* ---------- score bug (fixed wayfinding) ---------- */
+  .bug {
+    position: fixed; top: calc(12px + env(safe-area-inset-top, 0px)); left: 12px; z-index: 20;
+    display: flex; align-items: stretch; text-decoration: none;
+    font-stretch: 62%; font-style: italic; font-weight: 800; letter-spacing: .02em;
+    transform: skewX(var(--skew));
+  }
+  .bug > * { display: block; padding: 6px 12px; }
+  .bug .hh { background: var(--gold); color: var(--ink); font-size: 20px; line-height: 1.2; }
+  .bug .seg { background: var(--board); color: #fff; font-size: 16px; line-height: 1.5; min-width: 9.5em; }
+  .bug .seg b { color: var(--gold); font-weight: 800; }
+  .bug > * > span { display: inline-block; transform: skewX(calc(var(--skew) * -1)); }
+
+  /* ---------- opener: the highlights board ---------- */
+  .opener {
+    background: var(--field);
+    color: #fff;
+    min-height: min(100vh, 900px);
+    padding-block: clamp(60px, 8vh, 104px) clamp(22px, 3.5vh, 44px);
+    display: flex; flex-direction: column; justify-content: center;
+    overflow: hidden;
+  }
+  .opener .wrap { width: 100%; display: grid; gap: clamp(16px, 2.6vh, 30px); }
+  /* The board's slant is drawn with clip-path; content stays upright and is padded clear of both slanted edges. */
+  .board {
+    --slant: clamp(26px, 4.4vw, 62px);
+    background: var(--board);
+    clip-path: polygon(var(--slant) 0, 100% 0, calc(100% - var(--slant)) 100%, 0 100%);
+    padding: clamp(14px, 1.8vw, 26px) calc(var(--slant) + clamp(14px, 1.8vw, 26px)) clamp(8px, 1vw, 14px);
+  }
+  .board-head {
+    display: flex; justify-content: space-between; align-items: baseline; gap: 16px;
+    border-bottom: 4px solid var(--gold); padding-bottom: 10px;
+  }
+  .board-head h2 {
+    margin: 0; font-size: clamp(26px, 3.2vw, 40px); line-height: 1; font-style: italic; font-weight: 900;
+    font-stretch: 62%; letter-spacing: .03em;
+  }
+  .board-head p { margin: 0; color: var(--gold); font-weight: 700; font-stretch: 75%; font-size: clamp(14px, 1.4vw, 18px); text-align: right; }
+  .lines { list-style: none; margin: 0; padding: 0; }
+  .line a {
+    display: grid; grid-template-columns: minmax(0, 1.05fr) minmax(0, 1.25fr) minmax(7.5ch, auto);
+    gap: clamp(12px, 2vw, 32px); align-items: center;
+    padding: clamp(9px, 1.4vh, 15px) 0; border-bottom: 1px solid var(--board-line);
+    text-decoration: none;
+  }
+  .line:last-child a { border-bottom: 0; }
+  .line .k { font-style: italic; font-weight: 800; font-stretch: 62%; font-size: clamp(22px, 2.3vw, 30px); line-height: 1.05; letter-spacing: .02em; }
+  .line .k small { display: block; font-style: normal; font-weight: 500; font-stretch: 85%; font-size: 14px; letter-spacing: 0; color: var(--on-field-soft); margin-top: 4px; line-height: 1.35; }
+  .line .v { font-style: italic; font-weight: 900; font-stretch: 62%; font-size: clamp(40px, 5.2vw, 72px); line-height: .9; text-align: right; color: #fff; }
+  .line .v sup { font-size: .42em; vertical-align: .9em; margin-left: 2px; color: var(--gold); }
+  .line a:hover .k, .line a:focus-visible .k { color: var(--gold); }
+
+  /* comparison bars inside the board: every bar is a real number */
+  .cmp { display: grid; gap: 6px; font-size: 13px; font-stretch: 85%; color: var(--on-field-soft); }
+  .cmp .row { display: grid; grid-template-columns: 7.2em 1fr; align-items: center; gap: 10px; }
+  .cmp .track { height: 14px; background: rgba(255,255,255,.08); position: relative; }
+  .cmp .fill { position: absolute; inset: 0 auto 0 0; background: var(--gold); }
+  .cmp .fill.ghost { background: rgba(255,255,255,.34); }
+  .cmp .plate { background: rgba(255,255,255,.08); padding: 6px 10px; color: #fff; font-size: 14px; font-stretch: 90%; line-height: 1.35; }
+  .cmp .plate b { color: var(--gold); }
+
+  /* lower third */
+  .lower { display: flex; flex-wrap: wrap; align-items: stretch; gap: 0; margin-left: 6px; }
+  .lower .name, .lower .tag, .lower .links a { transform: skewX(var(--skew)); }
+  .lower .name {
+    background: var(--plate); color: var(--ink);
+    padding: 7px 18px 5px;
+  }
+  .lower .name h1 { margin: 0; font-size: clamp(38px, 4.6vw, 64px); line-height: .95; font-style: italic; font-weight: 900; font-stretch: 62%; letter-spacing: .01em; }
+  .lower .tag { background: var(--red); color: #fff; padding: 8px 15px; display: flex; flex-direction: column; justify-content: center; }
+  .lower .tag p { margin: 0; font-weight: 700; font-stretch: 75%; font-size: clamp(13px, 1.12vw, 15px); line-height: 1.25; letter-spacing: .02em; }
+  .lower .tag p + p { font-weight: 500; font-size: clamp(12px, 1vw, 13.5px); }
+  .lower .name > *, .lower .tag > *, .lower .links a > * { transform: skewX(calc(var(--skew) * -1)); }
+  .lower .links { display: flex; gap: 8px; align-items: center; margin-left: auto; padding-left: 12px; }
+  .lower .links a {
+    display: flex; align-items: center; gap: 7px; text-decoration: none;
+    background: var(--board); color: #fff; padding: 9px 14px;
+    font-weight: 700; font-stretch: 75%; font-size: 15px;
+  }
+  .lower .links a:hover, .lower .links a:focus-visible { background: var(--gold); color: var(--ink); }
+  .lower .links svg { width: 18px; height: 18px; fill: currentColor; flex: none; }
+
+  /* ---------- the one authored motion: stat lines wipe in, once ---------- */
+  /* Lines are visible by default; the wipe only runs when the script has confirmed the page is on screen. */
+  @media (prefers-reduced-motion: no-preference) {
+    .play-in .line { animation: wipe .7s cubic-bezier(.16, 1, .3, 1) backwards; }
+    .play-in .line:nth-child(1) { animation-delay: .15s; }
+    .play-in .line:nth-child(2) { animation-delay: .27s; }
+    .play-in .line:nth-child(3) { animation-delay: .39s; }
+    .play-in .line:nth-child(4) { animation-delay: .51s; }
+    .play-in .cmp .fill { animation: grow .9s cubic-bezier(.16, 1, .3, 1) .55s backwards; transform-origin: left; }
+    @keyframes wipe { from { clip-path: polygon(0 0, 0 0, -12% 100%, -12% 100%); } to { clip-path: polygon(0 0, 112% 0, 100% 100%, -12% 100%); } }
+    @keyframes grow { from { transform: scaleX(0); } to { transform: scaleX(1); } }
+  }
+
+  /* ---------- segments ---------- */
+  main section { padding-block: clamp(64px, 10vw, 120px); }
+  main section + section { border-top: 1px solid #DCE1EC; }
+  .seg-head { display: flex; align-items: stretch; gap: 0; margin-left: 6px; }
+  .seg-head .n, .seg-head h2 { transform: skewX(var(--skew)); }
+  .seg-head .n {
+    background: var(--gold); color: var(--ink); display: grid; place-items: center;
+    min-width: 2.1em; font-style: italic; font-weight: 900; font-stretch: 62%;
+    font-size: clamp(34px, 4.4vw, 56px); line-height: 1;
+  }
+  .seg-head h2 {
+    margin: 0; background: var(--board); color: #fff; padding: 8px 22px 6px;
+    font-style: italic; font-weight: 900; font-stretch: 62%;
+    font-size: clamp(34px, 4.4vw, 56px); line-height: 1.02; letter-spacing: .01em;
+    text-wrap: balance;
+  }
+  .seg-head .n > span, .seg-head h2 > span { display: inline-block; transform: skewX(calc(var(--skew) * -1)); }
+  .role { margin: 14px 0 0 6px; color: var(--ink-soft); font-weight: 600; font-stretch: 85%; }
+  .lede { font-size: clamp(19px, 1.7vw, 22px); line-height: 1.5; max-width: 62ch; margin: 28px 0 0; text-wrap: pretty; }
+  .cols { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: clamp(28px, 4vw, 64px); margin-top: clamp(36px, 5vw, 56px); align-items: start; }
+  h3 {
+    margin: 0 0 14px; font-style: italic; font-weight: 900; font-stretch: 62%;
+    font-size: clamp(24px, 2.4vw, 30px); line-height: 1.05; letter-spacing: .02em; text-wrap: balance;
+  }
+  p { margin: 0 0 14px; max-width: 68ch; }
+  ul.facts { margin: 0; padding: 0; list-style: none; display: grid; gap: 12px; }
+  ul.facts li { padding-left: 22px; position: relative; max-width: 64ch; }
+  ul.facts li::before { content: ""; position: absolute; left: 0; top: .55em; width: 11px; height: 11px; background: var(--field); transform: skewX(var(--skew)); }
+  .label {
+    display: inline-block; background: var(--ink); color: #fff;
+    font-weight: 700; font-stretch: 75%; font-size: 13px; letter-spacing: .04em;
+    padding: 3px 9px; margin: 0 2px; vertical-align: .12em; transform: skewX(var(--skew));
+  }
+  .label > span { display: inline-block; transform: skewX(calc(var(--skew) * -1)); }
+
+  /* drive chart: the 13-step pipeline, review stops flagged */
+  .drive { margin-top: clamp(40px, 5vw, 64px); background: var(--board); color: #fff; padding: clamp(20px, 3vw, 36px); }
+  .drive-top { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 8px 24px; align-items: baseline; margin-bottom: 26px; }
+  .drive-top h3 { margin: 0; color: #fff; }
+  .drive-top p { margin: 0; color: var(--on-field-soft); font-size: 15px; }
+  .drive-top p b { color: #fff; }
+  .field { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(13, minmax(0, 1fr)); gap: 4px; }
+  .play { position: relative; padding-top: 34px; }
+  .play .bar { height: 10px; background: rgba(255,255,255,.22); transform: skewX(var(--skew)); }
+  .play .no { display: block; margin-top: 10px; font-style: italic; font-weight: 900; font-stretch: 62%; font-size: 26px; line-height: 1; color: #fff; }
+  .play .what { display: block; margin-top: 4px; font-size: 13px; line-height: 1.3; font-stretch: 80%; color: var(--on-field-soft); hyphens: auto; }
+  .play.review .bar { background: var(--red); }
+  .play.review .flag {
+    position: absolute; top: 0; left: 0; background: var(--red); color: #fff;
+    font-weight: 800; font-stretch: 62%; font-style: italic; font-size: 13px; letter-spacing: .06em;
+    padding: 3px 7px; transform: skewX(var(--skew)); white-space: nowrap;
+  }
+  .play.review .what { color: #fff; }
+  .rules { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 4px; margin-top: 30px; }
+  .rules div { background: rgba(255,255,255,.06); padding: 14px 16px; }
+  .rules b { display: block; font-style: italic; font-weight: 800; font-stretch: 62%; font-size: 20px; color: var(--gold); line-height: 1.1; margin-bottom: 6px; }
+  .rules p { margin: 0; font-size: 15px; line-height: 1.45; color: #E3E8FF; }
+
+  /* box score table */
+  table.box { border-collapse: collapse; width: 100%; font-size: 16px; }
+  table.box caption { text-align: left; }
+  table.box th, table.box td { padding: 9px 0; border-bottom: 1px solid #D5DBE8; text-align: left; vertical-align: baseline; }
+  table.box td.n { text-align: right; font-weight: 800; font-style: italic; font-stretch: 62%; font-size: 26px; line-height: 1; padding-left: 16px; white-space: nowrap; }
+  table.box tr:last-child td { border-bottom: 3px solid var(--ink); }
+  table.box tr.hit td.n { color: var(--red); }
+
+  /* tale of the tape */
+  .tape { background: var(--plate); border-top: 6px solid var(--field); padding: clamp(18px, 2.4vw, 28px); }
+  .tape-names { display: grid; grid-template-columns: 1fr auto 1fr; gap: 12px; align-items: end; margin-bottom: 14px; }
+  .tape-names div { font-style: italic; font-weight: 900; font-stretch: 62%; font-size: clamp(20px, 2vw, 26px); line-height: 1.05; }
+  .tape-names div:last-child { text-align: right; }
+  .tape-names span { font-weight: 700; font-stretch: 75%; font-size: 12px; letter-spacing: .08em; color: var(--ink-soft); text-align: center; }
+  .tape-row { display: grid; grid-template-columns: 1fr minmax(9em, 1.1fr) 1fr; gap: 12px; align-items: center; padding: 10px 0; border-top: 1px solid #E1E5EF; }
+  .tape-row .l, .tape-row .r { font-style: italic; font-weight: 900; font-stretch: 62%; font-size: clamp(30px, 3.4vw, 44px); line-height: 1; }
+  .tape-row .r { text-align: right; }
+  .tape-row .mid { text-align: center; font-size: 14px; font-stretch: 85%; color: var(--ink-soft); line-height: 1.35; }
+  .tape-row .win { color: var(--field); text-decoration: underline; text-decoration-color: var(--gold); text-decoration-thickness: .12em; text-underline-offset: .14em; }
+  .tape-foot { margin: 12px 0 0; font-size: 15px; color: var(--ink-soft); }
+
+  figure { margin: 0; }
+  figure.shot { background: var(--board); padding: 10px; }
+  figure.shot img { width: 100%; }
+  figcaption { margin-top: 10px; font-size: 14px; color: var(--ink-soft); font-stretch: 90%; }
+  figure.shot figcaption { color: var(--on-field-soft); padding: 0 4px 2px; }
+
+  .go { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 26px; }
+  .go a {
+    display: inline-flex; align-items: center; gap: 10px; text-decoration: none;
+    background: var(--field); color: #fff; padding: 11px 18px 10px;
+    font-weight: 800; font-stretch: 75%; font-size: 16px; letter-spacing: .02em;
+    transform: skewX(var(--skew));
+  }
+  .go a > span { display: inline-flex; align-items: center; gap: 10px; transform: skewX(calc(var(--skew) * -1)); }
+  .go a.alt { background: var(--plate); color: var(--ink); box-shadow: inset 0 0 0 2px var(--ink); }
+  .go a:hover, .go a:focus-visible { background: var(--gold); color: var(--ink); box-shadow: none; }
+  .go svg { width: 14px; height: 14px; fill: none; stroke: currentColor; stroke-width: 2.4; }
+  .note { font-size: 15px; color: var(--ink-soft); margin-top: 18px; max-width: 70ch; }
+
+  /* ---------- sign-off ---------- */
+  footer { background: var(--board); color: #fff; padding-block: clamp(56px, 8vw, 96px) calc(40px + env(safe-area-inset-bottom, 0px)); }
+  footer .sign { display: grid; grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr); gap: 32px; align-items: end; }
+  footer h2 { margin: 0; font-style: italic; font-weight: 900; font-stretch: 62%; font-size: clamp(38px, 5vw, 64px); line-height: 1; text-wrap: balance; }
+  footer p { color: #DDE3FF; margin: 16px 0 0; }
+  footer .go { justify-content: flex-end; margin-top: 0; }
+  footer .go a { background: var(--field); }
+  footer small { display: block; margin-top: 48px; color: #8E98C2; font-size: 13px; }
+
+  /* ---------- narrow screens ---------- */
+  @media (max-width: 980px) {
+    .cols { grid-template-columns: 1fr; }
+    .rules { grid-template-columns: 1fr; }
+    .field { grid-template-columns: 1fr; gap: 0; }
+    .play {
+      display: grid; grid-template-columns: 44px minmax(0, 1fr); column-gap: 16px; align-items: center;
+      padding: 12px 0; border-top: 1px solid rgba(255,255,255,.1);
+    }
+    .play .bar { grid-column: 1; grid-row: 1; height: 6px; width: 100%; }
+    .play .no { grid-column: 1; grid-row: 2; margin: 4px 0 0; font-size: 22px; }
+    .play .what { grid-column: 2; grid-row: 1 / span 2; margin: 0; font-size: 15px; }
+    .play.review .flag { position: static; grid-column: 2; grid-row: 1; justify-self: start; }
+    .play.review .what { grid-row: 2; margin-top: 4px; }
+    footer .sign { grid-template-columns: 1fr; }
+    footer .go { justify-content: flex-start; }
+  }
+  @media (max-width: 1080px) {
+    .lower .links { margin: 12px 0 0 0; padding-left: 0; width: 100%; }
+  }
+  @media (max-width: 720px) {
+    body { font-size: 16px; }
+    .opener { min-height: 0; padding-top: 72px; }
+    .lower .name, .lower .tag, .lower .links a, .seg-head .n, .seg-head h2, .bug { --skew: -5deg; }
+    .board { --slant: 16px; }
+    .line a { grid-template-columns: minmax(0, 1fr) auto; row-gap: 10px; }
+    .line .cmp { grid-column: 1 / -1; grid-row: 2; }
+    .line .v { font-size: 44px; }
+    .board-head { flex-direction: column; align-items: flex-start; gap: 4px; }
+    .board-head p { text-align: left; }
+    .lower { margin-left: 4px; }
+    .lower .links { margin: 12px 0 0 0; width: 100%; }
+    .tape-row { grid-template-columns: 1fr 1fr; }
+    .tape-row .mid { grid-column: 1 / -1; grid-row: 1; }
+    .tape-names { grid-template-columns: 1fr 1fr; row-gap: 6px; }
+    .tape-names span { grid-column: 1 / -1; grid-row: 1; text-align: left; }
+    .seg-head .n { min-width: 1.7em; }
+  }
+</style>
+</head>
+<body>
+
+<a class="bug" href="#top" aria-label="Back to the highlights">
+  <span class="hh"><span>HH</span></span>
+  <span class="seg" aria-live="polite"><span id="bug-seg"><b>LIVE</b> · HIGHLIGHTS</span></span>
+</a>
+
+<header class="opener" id="top">
+  <div class="wrap">
+    <div class="lower">
+      <div class="name"><h1>HARRISON HONG</h1></div>
+      <div class="tag">
+        <p>UC IRVINE · B.A. QUANTITATIVE ECONOMICS · MARCH 2027</p>
+        <p>Analytics and AI operations roles</p>
+      </div>
+      <div class="links">
+        <a href="https://www.linkedin.com/in/harrisonhhong/"><span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4.98 3.5a2.5 2.5 0 1 1 0 5 2.5 2.5 0 0 1 0-5zM3 9.75h4V21H3zM9.5 9.75h3.8v1.6h.06c.53-1 1.83-2.06 3.77-2.06 4.03 0 4.77 2.6 4.77 6V21h-4v-5c0-1.2-.02-2.73-1.66-2.73-1.67 0-1.92 1.3-1.92 2.64V21h-4z"/></svg>LinkedIn</span></a>
+        <a href="https://github.com/HarrisonHong21"><span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2a10 10 0 0 0-3.16 19.49c.5.09.68-.22.68-.48v-1.7c-2.78.6-3.37-1.34-3.37-1.34-.45-1.16-1.1-1.47-1.1-1.47-.9-.62.07-.6.07-.6 1 .07 1.53 1.03 1.53 1.03.9 1.52 2.34 1.08 2.91.83.09-.65.35-1.08.63-1.33-2.22-.25-4.55-1.11-4.55-4.94 0-1.09.39-1.98 1.03-2.68-.1-.25-.45-1.27.1-2.65 0 0 .84-.27 2.75 1.02a9.6 9.6 0 0 1 5 0c1.91-1.3 2.75-1.02 2.75-1.02.55 1.38.2 2.4.1 2.65.64.7 1.03 1.59 1.03 2.68 0 3.84-2.34 4.69-4.57 4.93.36.31.68.92.68 1.85V21c0 .27.18.58.69.48A10 10 0 0 0 12 2z"/></svg>GitHub</span></a>
+      </div>
+    </div>
+
+    <div class="board" role="region" aria-labelledby="hl-title">
+      <div class="board-head">
+        <h2 id="hl-title">HIGHLIGHTS</h2>
+        <p>4 projects · every number sourced below</p>
+      </div>
+      <ol class="lines">
+        <li class="line">
+          <a href="#ops">
+            <span class="k">OPS PLATFORM<small>AI Operations Lead at a marketing agency: a 13-step delivery pipeline with 5 human review stops</small></span>
+            <span class="cmp" aria-hidden="true">
+              <span class="row"><span>Planned tools</span><span class="track"><span class="fill ghost" style="width:100%"></span></span></span>
+              <span class="row"><span>My stack</span><span class="track"><span class="fill" style="width:50%"></span></span></span>
+              <span class="row"><span></span><span>Tool cost per client · projected</span></span>
+            </span>
+            <span class="v num">−50<sup>%</sup></span>
+          </a>
+        </li>
+        <li class="line">
+          <a href="#pricing">
+            <span class="k">PRICING STUDY<small>Prices logged before kickoff, then graded: with both leagues combined, every Kalshi price band paid out within 1.5 points of what its price implied</small></span>
+            <span class="cmp" aria-hidden="true">
+              <span class="row"><span>24,903 Kalshi</span><span class="track"><span class="fill" style="width:80.3%"></span></span></span>
+              <span class="row"><span>6,113 sportsbook</span><span class="track"><span class="fill ghost" style="width:19.7%"></span></span></span>
+              <span class="row"><span></span><span>31K+ pre-game prices logged · Oct to Nov 2026</span></span>
+            </span>
+            <span class="v num">1.5<sup>pt</sup></span>
+          </a>
+        </li>
+        <li class="line">
+          <a href="#screener">
+            <span class="k">VALUE SCREENER<small>S&amp;P 500 and 400 companies scored from ten years of SEC filings</small></span>
+            <span class="cmp" aria-hidden="true">
+              <span class="plate"><b>9</b> valuation methods · DCF, Piotroski, Altman Z · <b>17</b> unit tests</span>
+            </span>
+            <span class="v num">900</span>
+          </a>
+        </li>
+        <li class="line">
+          <a href="#nba">
+            <span class="k">NBA DASHBOARD<small>Player-game logs turned into per-minute efficiency for 474 players</small></span>
+            <span class="cmp" aria-hidden="true">
+              <span class="row"><span>53 undervalued</span><span class="track"><span class="fill" style="width:11.2%"></span></span></span>
+              <span class="row"><span>of 474 players</span><span class="track"><span class="fill ghost" style="width:100%"></span></span></span>
+            </span>
+            <span class="v num">16,512</span>
+          </a>
+        </li>
+      </ol>
+    </div>
+  </div>
+</header>
+
+<main>
+
+  <!-- 1 · Operations platform -->
+  <section id="ops" data-seg="1 OF 4 · OPS">
+    <div class="wrap">
+      <div class="seg-head"><span class="n"><span>1</span></span><h2><span>THE OPERATIONS PLATFORM</span></h2></div>
+      <p class="role">AI Operations Lead · a Southern California marketing agency · Nov 2026 to now</p>
+      <p class="lede">The agency wants to give small local businesses a full monthly marketing package (brand kit, five-page website, social calendar, monthly video, publishing, comment triage, billing and a monthly report) with a very small team. I built the system that drafts and keeps the books, and that stops for a person anywhere a client could be hurt.</p>
+
+      <div class="drive" role="figure" aria-labelledby="drive-title">
+        <div class="drive-top">
+          <h3 id="drive-title">ONE CLIENT, SIGN-UP TO HEALTH CHECK</h3>
+          <p><b>13 steps</b> · the run stops at each <b>review</b> until a person approves</p>
+        </div>
+        <ol class="field">
+          <li class="play"><span class="bar"></span><span class="no num">1</span><span class="what">Sign-up and payment</span></li>
+          <li class="play"><span class="bar"></span><span class="no num">2</span><span class="what">Owner intake</span></li>
+          <li class="play review"><span class="flag">REVIEW 1</span><span class="bar"></span><span class="no num">3</span><span class="what">Brand kit, every fact sourced</span></li>
+          <li class="play review"><span class="flag">REVIEW 2</span><span class="bar"></span><span class="no num">4</span><span class="what">Five-page website</span></li>
+          <li class="play review"><span class="flag">REVIEW 3</span><span class="bar"></span><span class="no num">5</span><span class="what">Social calendar</span></li>
+          <li class="play review"><span class="flag">REVIEW 4</span><span class="bar"></span><span class="no num">6</span><span class="what">Monthly video</span></li>
+          <li class="play"><span class="bar"></span><span class="no num">7</span><span class="what">Owner signs off</span></li>
+          <li class="play"><span class="bar"></span><span class="no num">8</span><span class="what">Schedule posts</span></li>
+          <li class="play"><span class="bar"></span><span class="no num">9</span><span class="what">Publish and reconcile</span></li>
+          <li class="play"><span class="bar"></span><span class="no num">10</span><span class="what">Sort comments and reviews</span></li>
+          <li class="play review"><span class="flag">REVIEW 5</span><span class="bar"></span><span class="no num">11</span><span class="what">Monthly report</span></li>
+          <li class="play"><span class="bar"></span><span class="no num">12</span><span class="what">Billing check</span></li>
+          <li class="play"><span class="bar"></span><span class="no num">13</span><span class="what">Daily health check</span></li>
+        </ol>
+        <div class="rules">
+          <div><b>Code owns every number</b><p>Python makes every rule, count and money decision. The AI only reads and writes words, and every answer is checked field by field.</p></div>
+          <div><b>Fail closed</b><p>Anything missing, malformed or unclear goes to a person instead of going out. The billing agent proposes; it never moves money.</p></div>
+          <div><b>Autonomy is earned</b><p>Client-facing work is approved by a person. Billing only queues and proposes. Publishing acts alone only inside written limits and posting caps.</p></div>
+        </div>
+      </div>
+
+      <div class="cols">
+        <div>
+          <h3>THE PRESSURE TEST</h3>
+          <p>Before any pilot, I ran randomized tests of publishing and billing on test data and fixed what broke, each fix with its own test.</p>
+          <table class="box">
+            <caption style="position:absolute;left:-9999px">Pressure test results</caption>
+            <tbody>
+              <tr><td>Simulated client-months</td><td class="n num">1,249</td></tr>
+              <tr><td>Posts scheduled in simulation</td><td class="n num">13,166</td></tr>
+              <tr><td>Billing sequences</td><td class="n num">1,876</td></tr>
+              <tr><td>Payment events</td><td class="n num">32,914</td></tr>
+              <tr class="hit"><td>Defects found and fixed</td><td class="n num">25</td></tr>
+            </tbody>
+          </table>
+          <p class="note">Test data only: nothing has gone to a client and no money has moved. Pilots start in January 2027, and the open items from the test are logged for them.</p>
+        </div>
+        <div>
+          <h3>REDESIGNING THE STACK</h3>
+          <div class="tape">
+            <div class="tape-names"><div>ORIGINAL PLAN</div><span>PER CLIENT, MONTHLY</span><div>MY STACK</div></div>
+            <div class="tape-row"><span class="l num">$75</span><span class="mid">Tool cost, smaller plan</span><span class="r num win">$35</span></div>
+            <div class="tape-row"><span class="l num">$107</span><span class="mid">Tool cost, larger plan</span><span class="r num win">$54</span></div>
+            <p class="tape-foot">About half the tool cost per client, from self-hosted automation and scripted video in place of paid tools. <span class="label"><span>PROJECTED</span></span> These are my pre-pilot estimates at list prices.</p>
+          </div>
+          <p class="note">Built with Python, n8n, SQLite and Claude, with AI coding assistants. I designed the system, its rules and its tests.</p>
+        </div>
+      </div>
+
+      <div style="margin-top:clamp(36px,5vw,56px)">
+        <h3>WHAT BROKE IN SIMULATION</h3>
+        <ul class="facts">
+          <li><b>Out-of-order payment webhooks.</b> When a payment processor delivered the first invoice before checkout completed, the welcome email quoted the wrong renewal terms. Fixed by waiting on checkout before onboarding, with a timeout fallback that alerts a person.</li>
+          <li><b>Mixed calendar drafts past the monthly cap.</b> Running a schedule across revised and older calendar versions failed to count already-queued posts first against the monthly limit. Fixed so queued and published posts consume cap slots first, and blocked or skipped posts are pulled back.</li>
+          <li><b>Unverified approval replies and spreadsheet formulas.</b> The approval page saved replies before checking their link signature and stored free-text notes starting with <code>=</code> raw. Fixed by verifying signatures before saving and escaping leading formula characters as plain text.</li>
+        </ul>
+      </div>
+    </div>
+  </section>
+
+  <!-- 2 · Pricing study -->
+  <section id="pricing" data-seg="2 OF 4 · PRICING">
+    <div class="wrap">
+      <div class="seg-head"><span class="n"><span>2</span></span><h2><span>THE PRICING STUDY</span></h2></div>
+      <p class="role">Personal project · Python, statistics · Oct to Nov 2026</p>
+      <p class="lede">I built an app that turns sportsbook odds into a fair chance for each NFL and NBA player prop, compares it with Kalshi's prediction-market prices, and logs every price before the game, then grades it. Then I audited that record the way an insurer checks its tables: actual against expected.</p>
+
+      <div class="cols">
+        <div>
+          <h3>WHAT THE RECORD SHOWED</h3>
+          <ul class="facts">
+            <li><b>Kalshi's prices held up.</b> Across 24,903 settled contracts from 125 games, with NFL and NBA combined, every price band paid out within −1.5 to +0.8 points of what its price implied.</li>
+            <li><b>A buyer's losses were mostly trading costs.</b> Buying every contract at the quoted price would have returned −8.8%, and 80% of that was the spread and the fee, both known before buying. <span class="label"><span>HYPOTHETICAL</span></span></li>
+            <li><b>Sportsbooks priced NFL overs too high.</b> Across 2,375 props from 70 games, overs hit 46.1% against an implied 49.4%. <span class="label"><span>EXPLORATORY</span></span> Only rushing yards survives a strict correction for testing many stats at once.</li>
+            <li><b>A Kalshi under rule returned +13.9%</b> on 376 hypothetical buys across 46 games. <span class="label"><span>IN-SAMPLE</span></span> It was found on the same data, so a frozen forward trial is now running. No money was traded.</li>
+          </ul>
+        </div>
+        <div>
+          <h3>WHEN MY MODEL LOST</h3>
+          <div class="tape">
+            <div class="tape-names"><div>MY MODEL</div><span>BRIER SCORE</span><div>THE BOOKS</div></div>
+            <div class="tape-row"><span class="l num">0.269</span><span class="mid">Lower is better</span><span class="r num win">0.248</span></div>
+            <p class="tape-foot">I tested my own projection model against the sportsbooks' consensus. The books were more accurate, so I took my model out of every decision and built on their prices instead.</p>
+          </div>
+          <p class="note">The record: 31,000+ prices (24,903 Kalshi contracts and 6,113 sportsbook props) logged before kickoff, Oct 5 to Nov 19, 2026. The app has 45 unit tests; the study has 65 and a citable DOI.</p>
+        </div>
+      </div>
+
+      <figure class="shot" style="margin-top:clamp(36px,5vw,56px)">
+        <a href="assets/kalshi-actual-vs-expected.webp"><img src="assets/kalshi-actual-vs-expected.webp" width="1600" height="889" loading="lazy" decoding="async" alt="Chart from the study: for each Kalshi price band, actual minus expected payout rate, shown separately for NFL and NBA contracts with 95% ranges. Most dots sit within about 2 points of zero; NFL 50 to 80 cents is the furthest at about minus 3."></a>
+        <figcaption>From the study's version 1.2 report (data through Nov 19, 2026), split by league. Select the chart to open it full size.</figcaption>
+      </figure>
+
+      <div class="go">
+        <a href="https://harrisonhong21.github.io/kalshi-actual-vs-expected/"><span>Read the study<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M5 3l5 5-5 5"/></svg></span></a>
+        <a class="alt" href="https://github.com/HarrisonHong21/kalshi-actual-vs-expected"><span>Code and tests</span></a>
+        <a class="alt" href="https://doi.org/10.5281/zenodo.24177577"><span>DOI 10.5281/zenodo.24177577</span></a>
+      </div>
+    </div>
+  </section>
+
+  <!-- 3 · Value screener -->
+  <section id="screener" data-seg="3 OF 4 · SCREENER">
+    <div class="wrap">
+      <div class="seg-head"><span class="n"><span>3</span></span><h2><span>THE VALUE SCREENER</span></h2></div>
+      <p class="role">Personal project · Python, Flask, SEC XBRL data</p>
+      <p class="lede">A local app that scores about 900 S&amp;P 500 and S&amp;P 400 companies from 0 to 100 using ten years of their own SEC filings, not a data vendor's numbers.</p>
+      <div class="cols">
+        <div>
+          <h3>NINE WAYS TO VALUE A COMPANY</h3>
+          <ul class="facts">
+            <li>Three-scenario DCF and reverse DCF, earnings power value, the Graham number, net-net, and sector multiples.</li>
+            <li>Quality and risk checks: Piotroski F-score, Altman Z-score and the Magic Formula. Value-trap flags cap the score.</li>
+            <li>Banks, insurers and REITs are valued their own way; fiscal years are keyed by period end and per-share data is restated for splits.</li>
+            <li>17 unit tests covering valuation formulas, SEC XBRL normalization, ranking, planning and API routes.</li>
+          </ul>
+          <div class="go">
+            <a href="https://github.com/HarrisonHong21/value-screener"><span>Code and tests<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M5 3l5 5-5 5"/></svg></span></a>
+          </div>
+        </div>
+        <figure class="shot">
+          <a href="assets/value-screener.webp"><img src="assets/value-screener.webp" width="1440" height="1000" loading="lazy" decoding="async" alt="The screener's ranking table: companies with score, price, estimated value, margin of safety, multiples, Piotroski, Altman Z, confidence and flags columns."></a>
+          <figcaption>Ranking table from a sample scan, October 2026. Select the image to open it full size. A research aid, not financial advice.</figcaption>
+        </figure>
+      </div>
+    </div>
+  </section>
+
+  <!-- 4 · NBA dashboard -->
+  <section id="nba" data-seg="4 OF 4 · NBA">
+    <div class="wrap">
+      <div class="seg-head"><span class="n"><span>4</span></span><h2><span>THE NBA DASHBOARD</span></h2></div>
+      <p class="role">Personal project · Python, pandas, Tableau</p>
+      <p class="lede">I cleaned 16,512 player-game logs from the 2024–25 season, built per-minute efficiency for the 474 players with ten or more games, and put them on a Tableau dashboard that separates the stars from the bargains.</p>
+      <div class="cols">
+        <figure class="shot">
+          <a href="assets/nba-dashboard.webp"><img src="assets/nba-dashboard.webp" width="1400" height="1000" loading="lazy" decoding="async" alt="Tableau dashboard: a scatter of points per minute against minutes played split into four quadrants at the league average, a top-10 scorers bar chart, and a player comparison sheet."></a>
+          <figcaption>Quadrants split at the league average: 21.0 minutes and 0.43 points per minute. Select the image to open it full size.</figcaption>
+        </figure>
+        <div>
+          <h3>THE BOX SCORE</h3>
+          <table class="box">
+            <caption style="position:absolute;left:-9999px">NBA dashboard figures</caption>
+            <tbody>
+              <tr><td>Player-game logs cleaned</td><td class="n num">16,512</td></tr>
+              <tr><td>Players with 10+ games</td><td class="n num">474</td></tr>
+              <tr class="hit"><td>Undervalued: above-average efficiency on below-average minutes</td><td class="n num">53</td></tr>
+              <tr><td>Correlation, minutes and points per minute</td><td class="n num">0.57</td></tr>
+            </tbody>
+          </table>
+          <div class="go">
+            <a href="https://public.tableau.com/views/NBAProjectV_3/Dashboard1"><span>Open the dashboard<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M5 3l5 5-5 5"/></svg></span></a>
+            <a class="alt" href="https://github.com/HarrisonHong21/nba-player-performance-dashboard"><span>Code</span></a>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+</main>
+
+<footer>
+  <div class="wrap">
+    <div class="sign">
+      <div>
+        <h2>LOOKING FOR 2027 ROLES IN ANALYTICS AND AI OPERATIONS</h2>
+        <p>UC Irvine, B.A. Quantitative Economics, graduating March 2027. Off the clock I follow sports and markets and make videos and animated shorts.</p>
+      </div>
+      <div class="go">
+        <a href="https://www.linkedin.com/in/harrisonhhong/"><span>Message me on LinkedIn<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M5 3l5 5-5 5"/></svg></span></a>
+        <a class="alt" href="https://github.com/HarrisonHong21" style="box-shadow: inset 0 0 0 2px #fff; background: transparent; color: #fff;"><span>GitHub</span></a>
+      </div>
+    </div>
+    <small>Every figure on this page comes from the project's own files or the linked repositories. Projected, hypothetical and in-sample results are labelled.</small>
+  </div>
+</footer>
+
+<script>
+  // Play the highlights wipe once, and only when the page is actually being looked at.
+  (function () {
+    // "#still" skips the wipe (used for screenshots).
+    if (document.visibilityState !== "visible" || location.hash === "#still") return;
+    var board = document.querySelector(".board");
+    if (!board) return;
+    board.classList.add("play-in");
+    // Safety net: if the browser isn't drawing frames, never leave the stat lines hidden.
+    setTimeout(function () { board.classList.remove("play-in"); }, 2500);
+  })();
+
+  // Score bug: show which segment is on screen, like a broadcast's on-screen bug.
+  (function () {
+    var label = document.getElementById("bug-seg");
+    var sections = document.querySelectorAll("main section[data-seg]");
+    if (!label || !("IntersectionObserver" in window)) return;
+    var home = label.innerHTML;
+    var top = document.getElementById("top");
+    var io = new IntersectionObserver(function (entries) {
+      entries.forEach(function (e) {
+        if (!e.isIntersecting) return;
+        if (e.target === top) { label.innerHTML = home; return; }
+        var parts = e.target.getAttribute("data-seg").split(" · ");
+        label.innerHTML = "<b>" + parts[0] + "</b> · " + parts[1];
+      });
+    }, { rootMargin: "-45% 0px -50% 0px" });
+    io.observe(top);
+    sections.forEach(function (s) { io.observe(s); });
+  })();
+</script>
+</body>
+</html>
